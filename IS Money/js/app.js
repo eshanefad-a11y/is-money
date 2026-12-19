@@ -51,6 +51,44 @@ function getSummary() {
   return { totalBalance, inc, exp, rec: Math.max(0, rec), pay: Math.max(0, pay) };
 }
 
+function ensurePinLockOverlay() {
+  if (document.getElementById('pinLockOverlay')) return;
+  const div = document.createElement('div');
+  div.id = 'pinLockOverlay';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(11,18,32,0.96);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px;';
+  div.innerHTML = `
+    <div class="card" style="width:100%;max-width:340px;text-align:center;">
+      <div class="card-title" style="justify-content:center;">PIN লক</div>
+      <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">অ্যাপ খুলতে ৪ সংখ্যার PIN দিন</p>
+      <div class="form-group"><input type="password" id="lockPinInput" maxlength="4" inputmode="numeric" placeholder="****"></div>
+      <button class="btn" type="button" onclick="submitPinUnlock()">আনলক করুন</button>
+      <p id="lockPinMsg" style="margin-top:10px;font-size:0.82rem;color:#ff6b6b;"></p>
+    </div>
+  `;
+  document.body.appendChild(div);
+}
+
+function showPinLockOverlay() {
+  ensurePinLockOverlay();
+  document.getElementById('pinLockOverlay').style.display = 'flex';
+}
+
+function submitPinUnlock() {
+  const val = document.getElementById('lockPinInput').value;
+  if (verifyUserPin(val)) {
+    document.getElementById('pinLockOverlay').style.display = 'none';
+    document.getElementById('lockPinInput').value = '';
+    document.getElementById('lockPinMsg').innerText = '';
+    if (typeof renderHome === 'function' && document.getElementById('totalBalance')) renderHome();
+    if (typeof renderFunds === 'function' && document.getElementById('fundsList')) renderFunds();
+    if (typeof renderLoans === 'function' && document.getElementById('peopleLedger')) renderLoans();
+    if (typeof renderReports === 'function' && document.getElementById('repCats')) renderReports();
+    if (typeof renderSettings === 'function' && document.getElementById('currentEmail')) renderSettings();
+  } else {
+    document.getElementById('lockPinMsg').innerText = 'PIN ভুল হয়েছে';
+  }
+}
+
 function fillSelects() {
   const opts = activeFunds().map(f => `<option value="${f.id}">${f.name}</option>`).join('');
   ['txFund', 'fromFund', 'toFund', 'tplFund'].forEach(id => {
@@ -117,7 +155,6 @@ function submitTx(e) {
   const st = getState();
   st.transactions.unshift(row);
   saveState(st);
-  enqueue('transactions', row);
 
   e.target.reset();
   closeModal();
@@ -142,7 +179,6 @@ function useTemplate(tplId) {
   const st = getState();
   st.transactions.unshift(row);
   saveState(st);
-  enqueue('transactions', row);
   renderHome();
 }
 
@@ -153,7 +189,6 @@ function removeTx(id) {
   if (tx) {
     tx.is_deleted = true;
     saveState(st);
-    enqueue('transactions', tx);
   }
   if (typeof renderHome === 'function') renderHome();
   if (typeof renderLoans === 'function') renderLoans();
@@ -225,9 +260,7 @@ function updateFundInit(id) {
   const f = st.funds.find(x => x.id === id);
   if (f) {
     f.initial_balance = Number(document.getElementById('init_' + id).value) || 0;
-    f.updated_at = new Date().toISOString();
     saveState(st);
-    enqueue('funds', f);
     renderFunds();
   }
 }
@@ -244,7 +277,6 @@ function addFund(e) {
   const st = getState();
   st.funds.push(row);
   saveState(st);
-  enqueue('funds', row);
   e.target.reset();
   renderFunds();
 }
@@ -258,7 +290,6 @@ function deleteFund(id) {
   if (f) {
     f.is_deleted = true;
     saveState(st);
-    enqueue('funds', f);
   }
   renderFunds();
 }
@@ -323,7 +354,6 @@ function quickSettle(person, type, amt) {
   const st = getState();
   st.transactions.unshift(row);
   saveState(st);
-  enqueue('transactions', row);
   renderLoans();
 }
 
@@ -383,12 +413,51 @@ function renderReports() {
 function renderSettings() {
   if (!requireAuth()) return;
   fillSelects();
-  document.getElementById('currentEmail').innerText = getSession()?.user?.email || '';
+  const acc = getCurrentAccount();
+  const st = getState();
+
+  const emailEl = document.getElementById('currentEmail');
+  if (emailEl) emailEl.innerText = `${acc.label} (Local Only)`;
+
+  const backupInfo = document.getElementById('lastBackupInfo');
+  if (backupInfo) {
+    backupInfo.innerText = st.last_backup_at
+      ? 'সর্বশেষ ব্যাকআপ: ' + new Date(st.last_backup_at).toLocaleString('bn-BD')
+      : 'এখনো কোনো ম্যানুয়াল ব্যাকআপ নেওয়া হয়নি';
+  }
+
   document.getElementById('expCats').innerHTML = activeCats('expense').map(c => `<span class="chip">${c.name} <button onclick="deleteCat('${c.id}')">×</button></span>`).join('');
   document.getElementById('incCats').innerHTML = activeCats('income').map(c => `<span class="chip">${c.name} <button onclick="deleteCat('${c.id}')">×</button></span>`).join('');
   document.getElementById('tplList').innerHTML = activeTemplates().map(t => `<span class="chip">${t.label} (${fmt(t.amount)}) <button onclick="deleteTpl('${t.id}')">×</button></span>`).join('');
   document.getElementById('tplCat').innerHTML = activeCats('expense').map(c => `<option value="${c.name}">${c.name}</option>`).join('');
-  document.getElementById('savedAccounts').innerHTML = getSavedAccounts().map(a => `<span class="chip">${a.email}</span>`).join('');
+  document.getElementById('savedAccounts').innerHTML = getSavedAccounts().map(a => `<span class="chip">${a.label}</span>`).join('');
+}
+
+function createOrSwitchProfile() {
+  const name = prompt('নতুন প্রোফাইলের নাম দিন (যেমন: ব্যক্তিগত / হোস্টেল):');
+  if (!name) return;
+  switchLocalAccount(name);
+  renderSettings();
+}
+
+function triggerManualBackup() {
+  exportManualBackup();
+  renderSettings();
+  alert('ব্যাকআপ JSON ফাইল ডাউনলোড হয়েছে।');
+}
+
+async function handleRestoreBackup(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    await importManualBackupFile(file);
+    alert('ব্যাকআপ সফলভাবে রিস্টোর হয়েছে।');
+    renderSettings();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    event.target.value = '';
+  }
 }
 
 function addCat(kind) {
@@ -399,7 +468,6 @@ function addCat(kind) {
   const st = getState();
   st.categories.push(row);
   saveState(st);
-  enqueue('categories', row);
   el.value = '';
   renderSettings();
 }
@@ -407,7 +475,7 @@ function addCat(kind) {
 function deleteCat(id) {
   const st = getState();
   const c = st.categories.find(x => x.id === id);
-  if (c) { c.is_deleted = true; saveState(st); enqueue('categories', c); }
+  if (c) { c.is_deleted = true; saveState(st); }
   renderSettings();
 }
 
@@ -424,7 +492,6 @@ function addTpl(e) {
   const st = getState();
   st.templates.push(row);
   saveState(st);
-  enqueue('templates', row);
   e.target.reset();
   renderSettings();
 }
@@ -432,22 +499,13 @@ function addTpl(e) {
 function deleteTpl(id) {
   const st = getState();
   const t = st.templates.find(x => x.id === id);
-  if (t) { t.is_deleted = true; saveState(st); enqueue('templates', t); }
+  if (t) { t.is_deleted = true; saveState(st); }
   renderSettings();
 }
 
-function logoutAccount() {
-  clearSession();
-  location.href = 'auth.html';
-}
-
-async function confirmDeleteAccountData() {
-  if (!confirm('সতর্কতা! আপনার সব ক্লাউড ও লোকাল ডেটা মুছে যাবে। আপনি কি নিশ্চিত?')) return;
-  try {
-    await deleteMyCloudData();
-    alert('ডেটা ডিলিট সম্পন্ন হয়েছে।');
-    location.href = 'auth.html';
-  } catch (e) {
-    alert(e.message);
-  }
+function confirmDeleteAccountData() {
+  if (!confirm('সতর্কতা! এই প্রোফাইলের সব লোকাল ডেটা মুছে যাবে। আপনি কি নিশ্চিত?')) return;
+  clearLocalAccountData();
+  alert('লোকাল ডেটা ডিলিট সম্পন্ন হয়েছে।');
+  location.reload();
 }

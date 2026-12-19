@@ -18,7 +18,7 @@
 <body class="dark" onload="renderLoans()">
   <header class="app-header">
     <div class="brand"><img src="assets/IS Logo.png" alt="Logo"><h1>Money</h1></div>
-    <button class="icon-btn" onclick="toggleTheme()">🌓</button>
+    <button class="icon-btn" onclick="toggleTheme()" title="থিম বদলান"><span class="icon-svg" data-icon="theme"></span></button>
   </header>
   <main class="container">
     <div class="balance-card" style="padding:16px;">
@@ -28,8 +28,8 @@
       </div>
     </div>
     <div class="quick-actions" style="grid-template-columns:1fr 1fr;">
-      <button class="action-btn" onclick="openModal('claim_add')"><span>➕</span>আমি পাবো</button>
-      <button class="action-btn" onclick="openModal('debt_add')"><span>📥</span>অন্যজন পাবে</button>
+      <button class="action-btn" onclick="openModal('claim_add')"><span class="icon-svg" data-icon="plus"></span>আমি পাবো</button>
+      <button class="action-btn" onclick="openModal('debt_add')"><span class="icon-svg" data-icon="income"></span>অন্যজন পাবে</button>
     </div>
     <div id="peopleLedger"></div>
     <footer class="credit-footer">Created by Ifti Siddik Isham</footer>
@@ -62,13 +62,14 @@
   </div>
 
   <nav class="bottom-nav">
-    <a href="index.html" class="nav-item"><span>🏠</span>হোম</a>
-    <a href="funds.html" class="nav-item"><span>💼</span>ফান্ড</a>
-    <a href="loans.html" class="nav-item active"><span>🤝</span>পাওনা-দেনা</a>
-    <a href="reports.html" class="nav-item"><span>📊</span>রিপোর্ট</a>
-    <a href="settings.html" class="nav-item"><span>⚙️</span>সেটিংস</a>
+    <a href="index.html" class="nav-item"><span class="icon-svg" data-icon="home"></span>হোম</a>
+    <a href="funds.html" class="nav-item"><span class="icon-svg" data-icon="wallet"></span>ফান্ড</a>
+    <a href="loans.html" class="nav-item active"><span class="icon-svg" data-icon="handshake"></span>পাওনা-দেনা</a>
+    <a href="reports.html" class="nav-item"><span class="icon-svg" data-icon="chart"></span>রিপোর্ট</a>
+    <a href="settings.html" class="nav-item"><span class="icon-svg" data-icon="settings"></span>সেটিংস</a>
   </nav>
   <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/db.js"></script>
   <script src="js/app.js"></script>

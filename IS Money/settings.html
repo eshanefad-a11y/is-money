@@ -18,20 +18,35 @@
 <body class="dark" onload="renderSettings()">
   <header class="app-header">
     <div class="brand"><img src="assets/IS Logo.png" alt="Logo"><h1>Money</h1></div>
-    <button class="icon-btn" onclick="toggleTheme()">🌓</button>
+    <button class="icon-btn" onclick="toggleTheme()" title="থিম বদলান"><span class="icon-svg" data-icon="theme"></span></button>
   </header>
   <main class="container">
     <div class="card">
-      <div class="card-title">অ্যাকাউন্ট ও PIN</div>
-      <p style="font-size:0.86rem;color:var(--muted);margin-bottom:8px;">বর্তমান ইমেইল: <strong id="currentEmail"></strong></p>
+      <div class="card-title">প্রোফাইল ও PIN</div>
+      <p style="font-size:0.86rem;color:var(--muted);margin-bottom:8px;">বর্তমান প্রোফাইল: <strong id="currentEmail"></strong></p>
       <div id="savedAccounts" style="margin-bottom:10px;"></div>
       <div class="row-2" style="margin-bottom:10px;">
         <input type="password" id="newPin" maxlength="4" inputmode="numeric" placeholder="4-digit PIN">
         <button class="btn btn-sm" onclick="setUserPin(document.getElementById('newPin').value);alert('PIN সেভ হয়েছে');">PIN সেভ</button>
       </div>
       <div class="row-2">
-        <button class="btn btn-sm" onclick="logoutAccount()">লগআউট / Switch Account</button>
-        <button class="btn btn-danger btn-sm" onclick="confirmDeleteAccountData()">আমার সব ডেটা ডিলিট</button>
+        <button class="btn btn-sm" onclick="createOrSwitchProfile()">প্রোফাইল বদলান</button>
+        <button class="btn btn-sm" onclick="lockLocalApp()">এখনই লক করুন</button>
+      </div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-danger btn-sm" onclick="confirmDeleteAccountData()">আমার সব লোকাল ডেটা ডিলিট</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">ম্যানুয়াল ব্যাকআপ ও রিস্টোর</div>
+      <p id="lastBackupInfo" style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;"></p>
+      <div class="row-2">
+        <button class="btn btn-sm" type="button" onclick="triggerManualBackup()">ব্যাকআপ ডাউনলোড (JSON)</button>
+        <label class="btn btn-success btn-sm" style="text-align:center;cursor:pointer;margin:0;">
+          ফাইল থেকে রিস্টোর
+          <input type="file" accept="application/json,.json" onchange="handleRestoreBackup(event)" style="display:none;">
+        </label>
       </div>
     </div>
 
@@ -66,13 +81,14 @@
     <footer class="credit-footer">Created by Ifti Siddik Isham</footer>
   </main>
   <nav class="bottom-nav">
-    <a href="index.html" class="nav-item"><span>🏠</span>হোম</a>
-    <a href="funds.html" class="nav-item"><span>💼</span>ফান্ড</a>
-    <a href="loans.html" class="nav-item"><span>🤝</span>পাওনা-দেনা</a>
-    <a href="reports.html" class="nav-item"><span>📊</span>রিপোর্ট</a>
-    <a href="settings.html" class="nav-item active"><span>⚙️</span>সেটিংস</a>
+    <a href="index.html" class="nav-item"><span class="icon-svg" data-icon="home"></span>হোম</a>
+    <a href="funds.html" class="nav-item"><span class="icon-svg" data-icon="wallet"></span>ফান্ড</a>
+    <a href="loans.html" class="nav-item"><span class="icon-svg" data-icon="handshake"></span>পাওনা-দেনা</a>
+    <a href="reports.html" class="nav-item"><span class="icon-svg" data-icon="chart"></span>রিপোর্ট</a>
+    <a href="settings.html" class="nav-item active"><span class="icon-svg" data-icon="settings"></span>সেটিংস</a>
   </nav>
   <script src="js/config.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/db.js"></script>
   <script src="js/app.js"></script>

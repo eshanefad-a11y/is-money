@@ -282,3 +282,33 @@ body {
 .nav-item { text-decoration: none; color: var(--muted); font-size: 0.74rem; text-align: center; font-weight: 600; }
 .nav-item span { display: block; font-size: 1.15rem; }
 .nav-item.active { color: var(--primary-light); }
+.icon-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.icon-svg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.nav-item .icon-svg {
+  width: 21px;
+  height: 21px;
+  margin-bottom: 2px;
+}
+
+.action-btn .icon-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.icon-btn .icon-svg {
+  width: 18px;
+  height: 18px;
+}

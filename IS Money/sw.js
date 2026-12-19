@@ -1,7 +1,6 @@
-const CACHE_NAME = 'money-pwa-v9';
+const CACHE_NAME = 'money-pwa-local-v2';
 const ASSETS = [
   './',
-  './auth.html',
   './index.html',
   './funds.html',
   './loans.html',
@@ -9,6 +8,7 @@ const ASSETS = [
   './settings.html',
   './css/style.css',
   './js/config.js',
+  './js/icons.js',
   './js/auth.js',
   './js/db.js',
   './js/app.js',
