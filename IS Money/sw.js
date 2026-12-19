@@ -1,4 +1,4 @@
-const CACHE_NAME = 'money-pwa-v8';
+const CACHE_NAME = 'money-pwa-v9';
 const ASSETS = [
   './',
   './auth.html',

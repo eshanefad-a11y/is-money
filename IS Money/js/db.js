@@ -14,22 +14,23 @@ function stateKey() {
 }
 
 function createDefaultState() {
+  const now = new Date(0).toISOString(); // ক্লাউডের যেকোনো আসল ডেটা যেন ডিফল্টকে ওভাররাইট করতে পারে
   return {
     funds: [
-      { id: uid(), name: 'মানিব্যাগ', initial_balance: 0, note: 'বাইরের দৈনন্দিন খরচ', is_deleted: false },
-      { id: uid(), name: 'মূল / বিল ফান্ড', initial_balance: 0, note: 'হোস্টেল, কলেজ ও বড় প্রয়োজন', is_deleted: false },
-      { id: uid(), name: 'সঞ্চয়', initial_balance: 0, note: 'সম্পূর্ণ ব্যক্তিগত সঞ্চয়', is_deleted: false }
+      { id: uid(), name: 'মানিব্যাগ', initial_balance: 0, note: 'বাইরের দৈনন্দিন খরচ', is_deleted: false, updated_at: now },
+      { id: uid(), name: 'মূল / বিল ফান্ড', initial_balance: 0, note: 'হোস্টেল, কলেজ ও বড় প্রয়োজন', is_deleted: false, updated_at: now },
+      { id: uid(), name: 'সঞ্চয়', initial_balance: 0, note: 'সম্পূর্ণ ব্যক্তিগত সঞ্চয়', is_deleted: false, updated_at: now }
     ],
     categories: [
-      { id: uid(), kind: 'expense', name: 'খাবার', is_deleted: false },
-      { id: uid(), kind: 'expense', name: 'যাতায়াত', is_deleted: false },
-      { id: uid(), kind: 'expense', name: 'ইন্টারনেট/ওয়াইফাই', is_deleted: false },
-      { id: uid(), kind: 'expense', name: 'পড়াশোনা', is_deleted: false },
-      { id: uid(), kind: 'income', name: 'বাসা থেকে', is_deleted: false },
-      { id: uid(), kind: 'income', name: 'টিউশন/আয়', is_deleted: false }
+      { id: uid(), kind: 'expense', name: 'খাবার', is_deleted: false, updated_at: now },
+      { id: uid(), kind: 'expense', name: 'যাতায়াত', is_deleted: false, updated_at: now },
+      { id: uid(), kind: 'expense', name: 'ইন্টারনেট/ওয়াইফাই', is_deleted: false, updated_at: now },
+      { id: uid(), kind: 'expense', name: 'পড়াশোনা', is_deleted: false, updated_at: now },
+      { id: uid(), kind: 'income', name: 'বাসা থেকে', is_deleted: false, updated_at: now },
+      { id: uid(), kind: 'income', name: 'টিউশন/আয়', is_deleted: false, updated_at: now }
     ],
     templates: [
-      { id: uid(), label: 'চা / নাস্তা', amount: 10, category_name: 'খাবার', fund_id: '', is_deleted: false }
+      { id: uid(), label: 'চা / নাস্তা', amount: 10, category_name: 'খাবার', fund_id: '', is_deleted: false, updated_at: now }
     ],
     transactions: [],
     queue: []
@@ -66,8 +67,8 @@ function saveState(st) {
 function enqueue(table, row) {
   const st = getState();
   row.updated_at = new Date().toISOString();
-  st.queue = st.queue.filter(q => !(q.table === table && q.row?.id === row.id));
-  st.queue.push({ table, row });
+  st.queue = (st.queue || []).filter(q => !(q.table === table && q.row?.id === row.id));
+  st.queue.push({ table, row: { ...row } });
   saveState(st);
   scheduleSync(150);
 }
@@ -111,12 +112,6 @@ async function pullFromCloud() {
   const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
   const tables = ['funds', 'categories', 'templates', 'transactions'];
   const st = getState();
-  const beforeSnap = JSON.stringify({
-    funds: st.funds,
-    categories: st.categories,
-    templates: st.templates,
-    transactions: st.transactions
-  });
 
   const pendingIdsByTable = {};
   for (const item of st.queue || []) {
@@ -143,8 +138,9 @@ async function pullFromCloud() {
         const local = byId.get(remote.id);
         const remoteTime = new Date(remote.updated_at || 0).getTime();
         const localTime = new Date(local?.updated_at || 0).getTime();
+
         if (!local || remoteTime >= localTime) {
-          byId.set(remote.id, remote);
+          byId.set(remote.id, { ...remote });
         }
       }
 
@@ -158,15 +154,8 @@ async function pullFromCloud() {
     }
   }
 
-  const afterSnap = JSON.stringify({
-    funds: st.funds,
-    categories: st.categories,
-    templates: st.templates,
-    transactions: st.transactions
-  });
-
   saveState(st);
-  if (anySuccess && beforeSnap !== afterSnap) {
+  if (anySuccess) {
     rerenderCurrentView();
   }
   return anySuccess;
@@ -243,7 +232,6 @@ function startAutoSync(intervalMs = AUTO_SYNC_INTERVAL_MS) {
     if (document.visibilityState === 'visible') trigger();
   });
 
-  // অন্য ট্যাবে localStorage বদলালে বর্তমান ট্যাবে রি-রেন্ডার
   window.addEventListener('storage', (e) => {
     if (e.key === stateKey() && e.newValue && e.newValue !== __lastStateSnapshot) {
       __lastStateSnapshot = e.newValue;

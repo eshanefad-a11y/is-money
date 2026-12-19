@@ -225,6 +225,7 @@ function updateFundInit(id) {
   const f = st.funds.find(x => x.id === id);
   if (f) {
     f.initial_balance = Number(document.getElementById('init_' + id).value) || 0;
+    f.updated_at = new Date().toISOString();
     saveState(st);
     enqueue('funds', f);
     renderFunds();
