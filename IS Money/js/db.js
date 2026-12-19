@@ -33,7 +33,20 @@ function createDefaultState() {
 
 function getState() {
   const raw = localStorage.getItem(stateKey());
-  if (raw) return JSON.parse(raw);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        funds: Array.isArray(parsed.funds) ? parsed.funds : [],
+        categories: Array.isArray(parsed.categories) ? parsed.categories : [],
+        templates: Array.isArray(parsed.templates) ? parsed.templates : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        queue: Array.isArray(parsed.queue) ? parsed.queue : []
+      };
+    } catch {
+      // করাপ্টেড লোকাল ডেটা হলে রিকভার করা যাবে
+    }
+  }
   const st = createDefaultState();
   saveState(st);
   return st;
@@ -51,16 +64,76 @@ function enqueue(table, row) {
   syncNow().catch(() => {});
 }
 
+function rerenderCurrentView() {
+  if (typeof renderHome === 'function' && document.getElementById('totalBalance')) renderHome();
+  if (typeof renderFunds === 'function' && document.getElementById('fundsList')) renderFunds();
+  if (typeof renderLoans === 'function' && document.getElementById('peopleLedger')) renderLoans();
+  if (typeof renderReports === 'function' && document.getElementById('repCats')) renderReports();
+  if (typeof renderSettings === 'function' && document.getElementById('currentEmail')) renderSettings();
+}
+
+async function pullFromCloud() {
+  const s = getSession();
+  if (!navigator.onLine || !s?.access_token) return;
+
+  const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
+  const headers = {
+    'apikey': window.MONEY_CONFIG.supabaseAnonKey,
+    'Authorization': `Bearer ${s.access_token}`
+  };
+
+  const tables = ['funds', 'categories', 'templates', 'transactions'];
+  const st = getState();
+  const pendingIdsByTable = {};
+
+  for (const item of st.queue || []) {
+    if (!pendingIdsByTable[item.table]) pendingIdsByTable[item.table] = new Set();
+    if (item.row?.id) pendingIdsByTable[item.table].add(item.row.id);
+  }
+
+  for (const table of tables) {
+    try {
+      const res = await fetch(`${base}/rest/v1/${table}?select=*`, { headers });
+      if (!res.ok) continue;
+      const rows = await res.json();
+      if (!Array.isArray(rows)) continue;
+
+      const byId = new Map((st[table] || []).map(r => [r.id, r]));
+      const pendingIds = pendingIdsByTable[table] || new Set();
+
+      for (const remote of rows) {
+        if (pendingIds.has(remote.id)) continue;
+        const local = byId.get(remote.id);
+        const remoteTime = new Date(remote.updated_at || 0).getTime();
+        const localTime = new Date(local?.updated_at || 0).getTime();
+        if (!local || remoteTime >= localTime) {
+          byId.set(remote.id, remote);
+        }
+      }
+
+      let merged = Array.from(byId.values());
+      if (table === 'transactions') {
+        merged.sort((a, b) => String(b.tx_date || '').localeCompare(String(a.tx_date || '')));
+      }
+      st[table] = merged;
+    } catch {
+      // নেটওয়ার্ক ত্রুটি হলে লোকাল স্টেট অপরিবর্তিত থাকবে
+    }
+  }
+
+  saveState(st);
+  rerenderCurrentView();
+}
+
 async function syncNow() {
   const s = getSession();
   if (!navigator.onLine || !s?.access_token) return;
   const st = getState();
-  if (!st.queue.length) return;
 
   const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
   const remaining = [];
 
-  for (const item of st.queue) {
+  for (const item of st.queue || []) {
     const payload = { ...item.row, user_id: s.user.id, updated_at: new Date().toISOString() };
     try {
       const res = await fetch(`${base}/rest/v1/${item.table}?on_conflict=id`, {
@@ -81,6 +154,7 @@ async function syncNow() {
 
   st.queue = remaining;
   saveState(st);
+  await pullFromCloud();
 }
 
 window.addEventListener('online', () => { syncNow().catch(() => {}); });
