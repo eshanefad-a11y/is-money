@@ -57,21 +57,28 @@ async function syncNow() {
   const st = getState();
   if (!st.queue.length) return;
 
+  const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
   const remaining = [];
+
   for (const item of st.queue) {
     const payload = { ...item.row, user_id: s.user.id, updated_at: new Date().toISOString() };
-    const res = await fetch(`${window.MONEY_CONFIG.supabaseUrl}/rest/v1/${item.table}?on_conflict=id`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': window.MONEY_CONFIG.supabaseAnonKey,
-        'Authorization': `Bearer ${s.access_token}`,
-        'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) remaining.push(item);
+    try {
+      const res = await fetch(`${base}/rest/v1/${item.table}?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': window.MONEY_CONFIG.supabaseAnonKey,
+          'Authorization': `Bearer ${s.access_token}`,
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) remaining.push(item);
+    } catch {
+      remaining.push(item);
+    }
   }
+
   st.queue = remaining;
   saveState(st);
 }

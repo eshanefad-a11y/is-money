@@ -45,15 +45,26 @@
       else msg('PIN ভুল হয়েছে');
     }
     async function doLogin() {
-      try { await signIn(email.value.trim(), password.value); location.href = 'index.html'; }
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!email || !password) return msg('ইমেইল ও পাসওয়ার্ড দিন');
+      try { await signIn(email, password); location.href = 'index.html'; }
       catch (e) { msg(e.message); }
     }
     async function doSignup() {
-      try { await signUp(email.value.trim(), password.value); msg('ইমেইলে কনফার্মেশন লিংক পাঠানো হয়েছে। ভেরিফাই করে লগইন করুন।'); }
-      catch (e) { msg(e.message); }
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!email || !password) return msg('ইমেইল ও পাসওয়ার্ড দিন');
+      try {
+        const res = await signUp(email, password);
+        if (res?.access_token) location.href = 'index.html';
+        else msg('ইমেইলে কনফার্মেশন লিংক পাঠানো হয়েছে। ভেরিফাই করে লগইন করুন।');
+      } catch (e) { msg(e.message); }
     }
     async function doReset() {
-      try { await sendPasswordReset(email.value.trim()); msg('পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।'); }
+      const email = document.getElementById('email').value.trim();
+      if (!email) return msg('আগে ইমেইল দিন');
+      try { await sendPasswordReset(email); msg('পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।'); }
       catch (e) { msg(e.message); }
     }
   </script>

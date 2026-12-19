@@ -1,10 +1,11 @@
-const SESSION_KEY = 'money_sb_session_v3';
-const ACCOUNTS_KEY = 'money_saved_accounts_v3';
+const SESSION_KEY = 'money_sb_session_v4';
+const ACCOUNTS_KEY = 'money_saved_accounts_v4';
 const PIN_PREFIX = 'money_pin_';
-const UNLOCK_KEY = 'money_unlocked_v3';
+const UNLOCK_KEY = 'money_unlocked_v4';
 
 function getAuthBase() {
-  return `${window.MONEY_CONFIG.supabaseUrl}/auth/v1`;
+  const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
+  return `${base}/auth/v1`;
 }
 
 function getSession() {
@@ -13,6 +14,7 @@ function getSession() {
 }
 
 function saveSession(session) {
+  if (!session?.access_token || !session?.user?.id) return;
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   if (session?.user?.email) {
     const accounts = getSavedAccounts();
@@ -41,13 +43,29 @@ async function authFetch(path, body) {
     },
     body: JSON.stringify(body)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.msg || data.error_description || 'অথেনটিকেশন এরর');
+
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+
+  if (!res.ok) {
+    throw new Error(data.msg || data.error_description || data.message || `অথেনটিকেশন এরর (${res.status})`);
+  }
   return data;
 }
 
 async function signUp(email, password) {
-  return authFetch('/signup', { email, password });
+  const data = await authFetch('/signup', {
+    email,
+    password,
+    email_redirect_to: `${location.origin}/auth.html`
+  });
+  // Email confirmation চালু থাকলে session নাও থাকতে পারে
+  if (data?.access_token && data?.user?.id) {
+    saveSession(data);
+    sessionStorage.setItem(UNLOCK_KEY, '1');
+  }
+  return data;
 }
 
 async function signIn(email, password) {
@@ -96,7 +114,8 @@ function requireAuth() {
 async function deleteMyCloudData() {
   const s = getSession();
   if (!s?.access_token) throw new Error('লগইন করা নেই');
-  const res = await fetch(`${window.MONEY_CONFIG.supabaseUrl}/rest/v1/rpc/delete_my_money_data`, {
+  const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
+  const res = await fetch(`${base}/rest/v1/rpc/delete_my_money_data`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
