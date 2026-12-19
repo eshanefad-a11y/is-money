@@ -1,4 +1,9 @@
 const THEME_KEY = 'money_theme_v3';
+const AUTO_SYNC_INTERVAL_MS = 30000;
+
+let __syncInFlight = null;
+let __autoSyncTimer = null;
+let __lastStateSnapshot = '';
 
 function uid() {
   return crypto.randomUUID ? crypto.randomUUID() : 'id_' + Date.now() + '_' + Math.random().toString(16).slice(2);
@@ -44,7 +49,7 @@ function getState() {
         queue: Array.isArray(parsed.queue) ? parsed.queue : []
       };
     } catch {
-      // করাপ্টেড লোকাল ডেটা হলে রিকভার করা যাবে
+      // করাপ্টেড JSON হলে ডিফল্ট স্টেটে ফিরে যাবে
     }
   }
   const st = createDefaultState();
@@ -53,15 +58,18 @@ function getState() {
 }
 
 function saveState(st) {
-  localStorage.setItem(stateKey(), JSON.stringify(st));
+  const serialized = JSON.stringify(st);
+  localStorage.setItem(stateKey(), serialized);
+  __lastStateSnapshot = serialized;
 }
 
 function enqueue(table, row) {
   const st = getState();
   row.updated_at = new Date().toISOString();
+  st.queue = st.queue.filter(q => !(q.table === table && q.row?.id === row.id));
   st.queue.push({ table, row });
   saveState(st);
-  syncNow().catch(() => {});
+  scheduleSync(150);
 }
 
 function rerenderCurrentView() {
@@ -72,29 +80,58 @@ function rerenderCurrentView() {
   if (typeof renderSettings === 'function' && document.getElementById('currentEmail')) renderSettings();
 }
 
+async function fetchWithAuth(url, options = {}) {
+  let session = getSession();
+  if (!session?.access_token) return null;
+
+  session = (await refreshSessionIfNeeded(false)) || session;
+  const makeReq = (token) => fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      'apikey': window.MONEY_CONFIG.supabaseAnonKey,
+      'Authorization': `Bearer ${token}`
+    }
+  });
+
+  let res = await makeReq(session.access_token);
+  if (res.status === 401) {
+    const refreshed = await refreshSessionIfNeeded(true);
+    if (refreshed?.access_token) {
+      res = await makeReq(refreshed.access_token);
+    }
+  }
+  return res;
+}
+
 async function pullFromCloud() {
   const s = getSession();
-  if (!navigator.onLine || !s?.access_token) return;
+  if (!navigator.onLine || !s?.access_token) return false;
 
   const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
-  const headers = {
-    'apikey': window.MONEY_CONFIG.supabaseAnonKey,
-    'Authorization': `Bearer ${s.access_token}`
-  };
-
   const tables = ['funds', 'categories', 'templates', 'transactions'];
   const st = getState();
-  const pendingIdsByTable = {};
+  const beforeSnap = JSON.stringify({
+    funds: st.funds,
+    categories: st.categories,
+    templates: st.templates,
+    transactions: st.transactions
+  });
 
+  const pendingIdsByTable = {};
   for (const item of st.queue || []) {
     if (!pendingIdsByTable[item.table]) pendingIdsByTable[item.table] = new Set();
     if (item.row?.id) pendingIdsByTable[item.table].add(item.row.id);
   }
 
+  let anySuccess = false;
+
   for (const table of tables) {
     try {
-      const res = await fetch(`${base}/rest/v1/${table}?select=*`, { headers });
-      if (!res.ok) continue;
+      const res = await fetchWithAuth(`${base}/rest/v1/${table}?select=*`, { method: 'GET' });
+      if (!res || !res.ok) continue;
+      anySuccess = true;
+
       const rows = await res.json();
       if (!Array.isArray(rows)) continue;
 
@@ -117,47 +154,105 @@ async function pullFromCloud() {
       }
       st[table] = merged;
     } catch {
-      // নেটওয়ার্ক ত্রুটি হলে লোকাল স্টেট অপরিবর্তিত থাকবে
+      // অফলাইন বা সাময়িক ত্রুটি হলে লোকাল স্টেট ঠিক থাকবে
     }
   }
 
+  const afterSnap = JSON.stringify({
+    funds: st.funds,
+    categories: st.categories,
+    templates: st.templates,
+    transactions: st.transactions
+  });
+
   saveState(st);
-  rerenderCurrentView();
+  if (anySuccess && beforeSnap !== afterSnap) {
+    rerenderCurrentView();
+  }
+  return anySuccess;
 }
 
 async function syncNow() {
-  const s = getSession();
-  if (!navigator.onLine || !s?.access_token) return;
-  const st = getState();
+  if (__syncInFlight) return __syncInFlight;
 
-  const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
-  const remaining = [];
+  __syncInFlight = (async () => {
+    const s = getSession();
+    if (!navigator.onLine || !s?.access_token) return;
 
-  for (const item of st.queue || []) {
-    const payload = { ...item.row, user_id: s.user.id, updated_at: new Date().toISOString() };
-    try {
-      const res = await fetch(`${base}/rest/v1/${item.table}?on_conflict=id`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': window.MONEY_CONFIG.supabaseAnonKey,
-          'Authorization': `Bearer ${s.access_token}`,
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) remaining.push(item);
-    } catch {
-      remaining.push(item);
+    const st = getState();
+    const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
+    const remaining = [];
+
+    for (const item of st.queue || []) {
+      const payload = {
+        ...item.row,
+        user_id: s.user.id,
+        updated_at: item.row?.updated_at || new Date().toISOString()
+      };
+      try {
+        const res = await fetchWithAuth(`${base}/rest/v1/${item.table}?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res || !res.ok) remaining.push(item);
+      } catch {
+        remaining.push(item);
+      }
     }
-  }
 
-  st.queue = remaining;
-  saveState(st);
-  await pullFromCloud();
+    const latestState = getState();
+    const currentQueuedKeys = new Set((latestState.queue || []).map(q => `${q.table}:${q.row?.id}`));
+    const stillPending = remaining.filter(q => currentQueuedKeys.has(`${q.table}:${q.row?.id}`));
+    latestState.queue = stillPending;
+    saveState(latestState);
+
+    await pullFromCloud();
+  })().finally(() => {
+    __syncInFlight = null;
+  });
+
+  return __syncInFlight;
 }
 
-window.addEventListener('online', () => { syncNow().catch(() => {}); });
+let __debounceTimer = null;
+function scheduleSync(delayMs = 300) {
+  if (__debounceTimer) clearTimeout(__debounceTimer);
+  __debounceTimer = setTimeout(() => {
+    syncNow().catch(() => {});
+  }, delayMs);
+}
+
+function startAutoSync(intervalMs = AUTO_SYNC_INTERVAL_MS) {
+  if (__autoSyncTimer) clearInterval(__autoSyncTimer);
+
+  const trigger = () => {
+    if (!navigator.onLine) return;
+    if (!getSession()?.access_token) return;
+    syncNow().catch(() => {});
+  };
+
+  setTimeout(trigger, 500);
+
+  window.addEventListener('online', trigger);
+  window.addEventListener('focus', trigger);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') trigger();
+  });
+
+  // অন্য ট্যাবে localStorage বদলালে বর্তমান ট্যাবে রি-রেন্ডার
+  window.addEventListener('storage', (e) => {
+    if (e.key === stateKey() && e.newValue && e.newValue !== __lastStateSnapshot) {
+      __lastStateSnapshot = e.newValue;
+      rerenderCurrentView();
+    }
+  });
+
+  __autoSyncTimer = setInterval(trigger, intervalMs);
+}
 
 function applyTheme() {
   const mode = localStorage.getItem(THEME_KEY) || 'dark';
@@ -198,3 +293,4 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 applyTheme();
+startAutoSync();

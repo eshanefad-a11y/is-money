@@ -3,6 +3,8 @@ const ACCOUNTS_KEY = 'money_saved_accounts_v4';
 const PIN_PREFIX = 'money_pin_';
 const UNLOCK_KEY = 'money_unlocked_v4';
 
+let __refreshPromise = null;
+
 function getAuthBase() {
   const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
   return `${base}/auth/v1`;
@@ -52,6 +54,45 @@ async function authFetch(path, body) {
     throw new Error(data.msg || data.error_description || data.message || `অথেনটিকেশন এরর (${res.status})`);
   }
   return data;
+}
+
+async function refreshSessionIfNeeded(force = false) {
+  const s = getSession();
+  if (!s?.refresh_token) return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expiresAt = Number(s.expires_at || 0);
+  const nearExpiry = expiresAt > 0 && expiresAt - nowSec < 120;
+
+  if (!force && !nearExpiry && s.access_token) {
+    return s;
+  }
+
+  if (__refreshPromise) return __refreshPromise;
+
+  __refreshPromise = (async () => {
+    try {
+      const data = await authFetch('/token?grant_type=refresh_token', {
+        refresh_token: s.refresh_token
+      });
+      const merged = {
+        ...s,
+        ...data,
+        user: data.user || s.user
+      };
+      if (merged?.access_token && merged?.user?.id) {
+        saveSession(merged);
+        return merged;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      __refreshPromise = null;
+    }
+  })();
+
+  return __refreshPromise;
 }
 
 async function signUp(email, password) {
@@ -111,8 +152,10 @@ function requireAuth() {
 }
 
 async function deleteMyCloudData() {
-  const s = getSession();
+  let s = getSession();
   if (!s?.access_token) throw new Error('লগইন করা নেই');
+  s = (await refreshSessionIfNeeded(false)) || s;
+
   const base = String(window.MONEY_CONFIG?.supabaseUrl || '').replace(/\/+$/, '');
   const res = await fetch(`${base}/rest/v1/rpc/delete_my_money_data`, {
     method: 'POST',
