@@ -6,10 +6,16 @@
   <title>Money</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0077b6">
+  <script>
+    (function () {
+      const mode = localStorage.getItem('money_theme_v3') || 'dark';
+      document.documentElement.style.backgroundColor = mode === 'dark' ? '#0b1220' : '#f4f6fb';
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" type="image/png" href="assets/IS Logo.png">
 </head>
-<body onload="renderHome()">
+<body class="dark" onload="renderHome()">
   <header class="app-header">
     <div class="brand"><img src="assets/IS Logo.png" alt="Logo"><h1>Money</h1></div>
     <div class="header-actions">

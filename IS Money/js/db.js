@@ -87,11 +87,14 @@ window.addEventListener('online', () => { syncNow().catch(() => {}); });
 
 function applyTheme() {
   const mode = localStorage.getItem(THEME_KEY) || 'dark';
-  document.body.classList.toggle('dark', mode === 'dark');
+  const isDark = mode === 'dark';
+  if (document.body) document.body.classList.toggle('dark', isDark);
+  document.documentElement.style.backgroundColor = isDark ? '#0b1220' : '#f4f6fb';
 }
 
 function toggleTheme() {
-  const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+  const isCurrentlyDark = document.body.classList.contains('dark');
+  const next = isCurrentlyDark ? 'light' : 'dark';
   localStorage.setItem(THEME_KEY, next);
   applyTheme();
 }

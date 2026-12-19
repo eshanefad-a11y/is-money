@@ -60,7 +60,6 @@ async function signUp(email, password) {
     password,
     email_redirect_to: `${location.origin}/auth.html`
   });
-  // Email confirmation চালু থাকলে session নাও থাকতে পারে
   if (data?.access_token && data?.user?.id) {
     saveSession(data);
     sessionStorage.setItem(UNLOCK_KEY, '1');
