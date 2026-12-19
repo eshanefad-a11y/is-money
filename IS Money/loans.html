@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>পাওনা-দেনা - Money</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body onload="renderLoans()">
+  <header class="app-header">
+    <div class="brand"><img src="assets/IS Logo.png" alt="Logo"><h1>Money</h1></div>
+    <button class="icon-btn" onclick="toggleTheme()">🌓</button>
+  </header>
+  <main class="container">
+    <div class="balance-card" style="padding:16px;">
+      <div class="balance-stats" style="grid-template-columns:1fr 1fr;">
+        <div>আমি পাবো<strong id="sumRec">৳ 0</strong></div>
+        <div>অন্যজন পাবে<strong id="sumPay">৳ 0</strong></div>
+      </div>
+    </div>
+    <div class="quick-actions" style="grid-template-columns:1fr 1fr;">
+      <button class="action-btn" onclick="openModal('claim_add')"><span>➕</span>আমি পাবো</button>
+      <button class="action-btn" onclick="openModal('debt_add')"><span>📥</span>অন্যজন পাবে</button>
+    </div>
+    <div id="peopleLedger"></div>
+    <footer class="credit-footer">Created by Ifti Siddik Isham</footer>
+  </main>
+
+  <div class="modal" id="txModal">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="modalTitle">নতুন এন্ট্রি</h3><button class="close-btn" onclick="closeModal()">×</button></div>
+      <form onsubmit="submitTx(event)">
+        <input type="hidden" id="txType">
+        <div class="form-group"><label>পরিমাণ</label><input type="number" id="txAmount" step="any" required></div>
+        <div class="form-group" id="singleFundGroup"><label>ফান্ড</label><select id="txFund"></select></div>
+        <div class="row-2" id="transferFundsGroup" style="display:none;"><select id="fromFund"></select><select id="toFund"></select></div>
+        <div class="form-group" id="categoryGroup" style="display:none;"><select id="txCategory"></select></div>
+        <div class="form-group" id="personGroup"><label>ব্যক্তির নাম</label><input type="text" id="txPerson" required></div>
+        <div class="form-group" id="claimKindGroup">
+          <label>ধরন</label>
+          <select id="claimKind">
+            <option value="loan">ঋণ</option>
+            <option value="wifi">ওয়াইফাই বিল</option>
+            <option value="passthrough">মাঝখান দিয়ে টাকা</option>
+            <option value="other">অন্যান্য</option>
+          </select>
+        </div>
+        <div class="form-group"><label>তারিখ</label><input type="date" id="txDate" required></div>
+        <div class="form-group"><label>নোট</label><input type="text" id="txNote"></div>
+        <button class="btn" type="submit">সেভ করুন</button>
+      </form>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="index.html" class="nav-item"><span>🏠</span>হোম</a>
+    <a href="funds.html" class="nav-item"><span>💼</span>ফান্ড</a>
+    <a href="loans.html" class="nav-item active"><span>🤝</span>পাওনা-দেনা</a>
+    <a href="reports.html" class="nav-item"><span>📊</span>রিপোর্ট</a>
+    <a href="settings.html" class="nav-item"><span>⚙️</span>সেটিংস</a>
+  </nav>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

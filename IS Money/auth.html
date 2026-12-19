@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Money - লগইন</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="dark">
+  <main class="container">
+    <div class="card" style="margin-top:24px;">
+      <div class="brand" style="margin-bottom:16px;">
+        <img src="assets/IS Logo.png" alt="Logo">
+        <h1>Money</h1>
+      </div>
+
+      <div id="pinBox" style="display:none;margin-bottom:16px;">
+        <div class="card-title">৪ সংখ্যার PIN দিন</div>
+        <div class="form-group"><input type="password" id="pinInput" maxlength="4" inputmode="numeric" placeholder="****"></div>
+        <button class="btn" onclick="unlock()">অ্যাপ খুলুন</button>
+      </div>
+
+      <div class="form-group"><label>ইমেইল</label><input type="email" id="email" placeholder="you@example.com"></div>
+      <div class="form-group"><label>পাসওয়ার্ড</label><input type="password" id="password" placeholder="••••••••"></div>
+      <div class="row-2" style="margin-bottom:10px;">
+        <button class="btn" onclick="doLogin()">লগইন</button>
+        <button class="btn btn-success" onclick="doSignup()">নতুন অ্যাকাউন্ট</button>
+      </div>
+      <button class="btn btn-sm" style="background:transparent;color:var(--primary-light);" onclick="doReset()">পাসওয়ার্ড ভুলে গেছি (Reset Link)</button>
+
+      <p id="msg" style="margin-top:12px;font-size:0.86rem;color:var(--primary-light);"></p>
+    </div>
+    <footer class="credit-footer">Created by Ifti Siddik Isham</footer>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const msg = (t) => document.getElementById('msg').innerText = t;
+    if (getSession()?.access_token && hasUserPin()) document.getElementById('pinBox').style.display = 'block';
+
+    function unlock() {
+      if (verifyUserPin(document.getElementById('pinInput').value)) location.href = 'index.html';
+      else msg('PIN ভুল হয়েছে');
+    }
+    async function doLogin() {
+      try { await signIn(email.value.trim(), password.value); location.href = 'index.html'; }
+      catch (e) { msg(e.message); }
+    }
+    async function doSignup() {
+      try { await signUp(email.value.trim(), password.value); msg('ইমেইলে কনফার্মেশন লিংক পাঠানো হয়েছে। ভেরিফাই করে লগইন করুন।'); }
+      catch (e) { msg(e.message); }
+    }
+    async function doReset() {
+      try { await sendPasswordReset(email.value.trim()); msg('পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।'); }
+      catch (e) { msg(e.message); }
+    }
+  </script>
+</body>
+</html>

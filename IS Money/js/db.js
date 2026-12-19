@@ -1,0 +1,116 @@
+const THEME_KEY = 'money_theme_v3';
+
+function uid() {
+  return crypto.randomUUID ? crypto.randomUUID() : 'id_' + Date.now() + '_' + Math.random().toString(16).slice(2);
+}
+
+function stateKey() {
+  return `money_state_${getUserId()}`;
+}
+
+function createDefaultState() {
+  return {
+    funds: [
+      { id: uid(), name: 'মানিব্যাগ', initial_balance: 0, note: 'বাইরের দৈনন্দিন খরচ', is_deleted: false },
+      { id: uid(), name: 'মূল / বিল ফান্ড', initial_balance: 0, note: 'হোস্টেল, কলেজ ও বড় প্রয়োজন', is_deleted: false },
+      { id: uid(), name: 'সঞ্চয়', initial_balance: 0, note: 'সম্পূর্ণ ব্যক্তিগত সঞ্চয়', is_deleted: false }
+    ],
+    categories: [
+      { id: uid(), kind: 'expense', name: 'খাবার', is_deleted: false },
+      { id: uid(), kind: 'expense', name: 'যাতায়াত', is_deleted: false },
+      { id: uid(), kind: 'expense', name: 'ইন্টারনেট/ওয়াইফাই', is_deleted: false },
+      { id: uid(), kind: 'expense', name: 'পড়াশোনা', is_deleted: false },
+      { id: uid(), kind: 'income', name: 'বাসা থেকে', is_deleted: false },
+      { id: uid(), kind: 'income', name: 'টিউশন/আয়', is_deleted: false }
+    ],
+    templates: [
+      { id: uid(), label: 'চা / নাস্তা', amount: 10, category_name: 'খাবার', fund_id: '', is_deleted: false }
+    ],
+    transactions: [],
+    queue: []
+  };
+}
+
+function getState() {
+  const raw = localStorage.getItem(stateKey());
+  if (raw) return JSON.parse(raw);
+  const st = createDefaultState();
+  saveState(st);
+  return st;
+}
+
+function saveState(st) {
+  localStorage.setItem(stateKey(), JSON.stringify(st));
+}
+
+function enqueue(table, row) {
+  const st = getState();
+  row.updated_at = new Date().toISOString();
+  st.queue.push({ table, row });
+  saveState(st);
+  syncNow().catch(() => {});
+}
+
+async function syncNow() {
+  const s = getSession();
+  if (!navigator.onLine || !s?.access_token) return;
+  const st = getState();
+  if (!st.queue.length) return;
+
+  const remaining = [];
+  for (const item of st.queue) {
+    const payload = { ...item.row, user_id: s.user.id, updated_at: new Date().toISOString() };
+    const res = await fetch(`${window.MONEY_CONFIG.supabaseUrl}/rest/v1/${item.table}?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': window.MONEY_CONFIG.supabaseAnonKey,
+        'Authorization': `Bearer ${s.access_token}`,
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) remaining.push(item);
+  }
+  st.queue = remaining;
+  saveState(st);
+}
+
+window.addEventListener('online', () => { syncNow().catch(() => {}); });
+
+function applyTheme() {
+  const mode = localStorage.getItem(THEME_KEY) || 'dark';
+  document.body.classList.toggle('dark', mode === 'dark');
+}
+
+function toggleTheme() {
+  const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme();
+}
+
+function fmt(num) {
+  return '৳ ' + Number(num || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+const TX_LABELS = {
+  expense: 'খরচ',
+  income: 'জমা',
+  transfer: 'ট্রান্সফার',
+  claim_add: 'আমি পাবো',
+  claim_settle: 'পাওনা পেলাম',
+  debt_add: 'অন্যজন পাবে',
+  debt_settle: 'পাওনা দিলাম'
+};
+
+const KIND_LABELS = {
+  loan: 'ঋণ',
+  wifi: 'ওয়াইফাই বিল',
+  passthrough: 'মাঝখান দিয়ে টাকা',
+  other: 'অন্যান্য'
+};
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+applyTheme();

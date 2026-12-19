@@ -1,0 +1,21 @@
+{
+  "name": "Money",
+  "short_name": "Money",
+  "description": "Personal Fund, Expense & Loan Manager by Ifti Siddik Isham",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0077b6",
+  "icons": [
+    {
+      "src": "assets/IS Logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/IS Logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
